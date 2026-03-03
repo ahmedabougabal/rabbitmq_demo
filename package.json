@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "publisher": "node --experimental-strip-types publisher.ts",
+    "consumer": "node --experimental-strip-types consumer.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",
