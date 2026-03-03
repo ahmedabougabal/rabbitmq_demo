@@ -52,3 +52,46 @@ async function setupTopology(channel : AMQPChannel){
     await channel.prefetch(PREFETCH_COUNT);
 
 }
+
+async function handleMessage(payload : notificationPayload){
+  log.info("processing message", {email: payload.email, name: payload.name});
+
+  // simulate async work
+  await new Promise((res)=> setTimeout(res, 50));
+}
+
+
+// consumer logic
+
+async function startConsuming(channel: AMQPChannel){
+  const q = await channel.queue(QUEUE, {durable:true});
+
+  let counter = 0;
+  await q.subscribe({noAck:false}, async(msg)=> {
+    const msgIndex = ++counter;
+
+    try{
+      const raw = msg.bodyToString();
+
+      if(!raw) {
+        throw new Error("empty message body")
+      }
+
+      const payload = JSON.parse(raw) as notificationPayload;
+      await handleMessage(payload);
+
+
+      // tell broker : message processed, remove from queue
+      await msg.ack();
+      log.info("message acked", {msgIndex, email: payload.email});
+    }
+    catch(error){
+      log.error("failed to process messages - sending to dead letter queue", {msgIndex, 
+        error: error instanceof Error ? error.message : String(error),
+    });
+    await msg.nack(false);
+    }
+  })
+
+  log.info("consumer started", {queue : QUEUE, prefetch : PREFETCH_COUNT});
+}
